@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1d5d8f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Caminhão">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Gestão de Viagens do Caminhão</title>
+<style>
+:root{--bg:#eef1f4;--card:#fff;--text:#1b2430;--muted:#5d6b7a;--border:#d3dae1;--accent:#1d5d8f;--accent-text:#fff;--good:#157347;--bad:#b3261e;--soft:#e4ebf2;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12171d;--card:#1b232c;--text:#e7ecf1;--muted:#9aa8b6;--border:#33404d;--accent:#5aa6dc;--accent-text:#0b1620;--good:#4cc38a;--bad:#ff8b80;--soft:#25313d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12171d;--card:#1b232c;--text:#e7ecf1;--muted:#9aa8b6;--border:#33404d;--accent:#5aa6dc;--accent-text:#0b1620;--good:#4cc38a;--bad:#ff8b80;--soft:#25313d;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 Barlow,system-ui,Arial,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 16px 48px}
+h1{font:700 30px/1.1 "Barlow Condensed",Barlow,sans-serif;margin:0 0 4px}
+h2{font:600 20px/1.2 "Barlow Condensed",Barlow,sans-serif;margin:0 0 12px}
+.sub{color:var(--muted);margin:0 0 20px}
+.grid{display:grid;grid-template-columns:1fr 330px;gap:16px;align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:16px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+label{display:block;font-size:14px;color:var(--muted);margin-bottom:4px}
+input,select{width:100%;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:9px 10px;min-height:42px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.calc{margin-top:12px;padding:10px 12px;background:var(--soft);border-radius:6px;display:flex;flex-wrap:wrap;gap:6px 20px;font-size:15px}
+.calc b{font-weight:600}
+.exp{display:grid;grid-template-columns:150px 1fr 130px 42px;gap:8px;margin-bottom:8px}
+@media(max-width:600px){.exp{grid-template-columns:1fr 1fr}.exp .d{grid-column:1/3}}
+button{font:inherit;font-weight:500;cursor:pointer;border-radius:6px;border:1px solid var(--border);background:var(--card);color:var(--text);padding:9px 14px;min-height:42px}
+button.pri{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+button.x{color:var(--bad);padding:0}
+.empty{color:var(--muted);margin:0 0 10px}
+.sum{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px)}
+.line{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border)}
+.line span:last-child{font-variant-numeric:tabular-nums}
+.res{margin:14px 0;padding:12px;border-radius:8px;background:var(--soft)}
+.res .v{font:700 34px/1.1 "Barlow Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}
+.pos{color:var(--good)}.neg{color:var(--bad)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}.btns button{flex:1}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px;min-width:560px}
+th,td{padding:8px;text-align:right;border-bottom:1px solid var(--border);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:500}
+td button{padding:4px 10px;min-height:34px}
+tfoot td{font-weight:600}
+</style>
+</head>
+<body>
+<div id="login" class="wrap" style="display:none;max-width:420px"><div class="card"><h1>🚛 Gestão do Caminhão</h1><p class="sub">Entre para acessar suas viagens.</p>
+<label for="em">E-mail</label><input id="em" type="email" autocomplete="username">
+<label for="pw" style="margin-top:10px">Senha</label><input id="pw" type="password" autocomplete="current-password">
+<button class="pri" id="entrar" type="button" style="width:100%;margin-top:14px">Entrar</button>
+<p id="lmsg" class="neg" role="alert"></p></div></div>
+<div class="wrap" id="app" style="display:none">
+<h1>Gestão de Viagens do Caminhão</h1>
+<p class="sub">Preencha os dados da viagem e veja o lucro na hora, sem fazer conta na mão.</p>
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-8px 0 16px;font-size:14px;color:var(--muted)"><span id="uEmail"></span><button id="sair" type="button" style="min-height:34px;padding:4px 12px">Sair</button></div>
+<div class="grid">
+<div>
+<section class="card">
+<h2>Dados da viagem</h2>
+<div class="row">
+<div><label for="rota">Rota ou descrição</label><input id="rota" placeholder="Ex.: Ibotirama → Salvador"></div>
+<div><label for="partida">Data da partida</label><input id="partida" type="date"></div>
+<div><label for="chegada">Data de chegada</label><input id="chegada" type="date"></div>
+</div>
+</section>
+
+<section class="card">
+<h2>1. Frete da viagem</h2>
+<label for="frete">Valor do frete (R$)</label>
+<input id="frete" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00">
+</section>
+
+<section class="card">
+<h2>2. Despesas do motorista</h2>
+<div class="row">
+<div><label for="diaria">Valor da diária (R$)</label><input id="diaria" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00"></div>
+<div><label for="dias">Dias de viagem</label><input id="dias" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></div>
+<div><label for="pct">% sobre o frete</label><input id="pct" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="0"></div>
+</div>
+<div class="calc"><span>Diárias: <b id="cDiarias">R$ 0,00</b></span><span>Porcentagem: <b id="cPct">R$ 0,00</b></span><span>Total do motorista: <b id="cMot">R$ 0,00</b></span></div>
+</section>
+
+<section class="card">
+<h2>3. Despesas da viagem</h2>
+<p class="empty" id="vazio">Nenhuma despesa lançada. Adicione combustível, pedágios, balsa e outros gastos.</p>
+<div id="lista"></div>
+<button class="pri" id="add" type="button">Adicionar despesa</button>
+</section>
+
+<section class="card">
+<h2>Viagens salvas</h2>
+<div id="hist"></div>
+</section>
+</div>
+
+<aside class="sum">
+<div class="card">
+<h2>Resumo da viagem</h2>
+<div class="line"><span>Partida</span><span id="sP">—</span></div>
+<div class="line"><span>Chegada</span><span id="sCh">—</span></div>
+<div class="line"><span>Dias de viagem</span><span id="sDi">0</span></div>
+<div class="line"><span>Frete</span><span id="sF">R$ 0,00</span></div>
+<div class="line"><span>Despesas do motorista</span><span id="sM">R$ 0,00</span></div>
+<div class="line"><span>Despesas da viagem</span><span id="sD">R$ 0,00</span></div>
+<div class="line"><span>Total de custos</span><span id="sC">R$ 0,00</span></div>
+<div class="res"><label>Lucro da viagem</label><div class="v" id="sL">R$ 0,00</div><div id="sMg" style="color:var(--muted)">Margem: 0%</div></div>
+<div id="cats" style="font-size:14px;color:var(--muted);margin-bottom:12px"></div>
+<div class="btns"><button class="pri" id="salvar" type="button">Salvar viagem</button><button id="nova" type="button">Nova viagem</button><button id="limpar" type="button" style="flex-basis:100%;color:var(--bad)">Limpar resumo da viagem</button></div>
+<p id="msg" style="font-size:14px;color:var(--muted);margin:10px 0 0" role="status"></p>
+</div>
+</aside>
+</div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" crossorigin="anonymous"></script>
+<script src="firebase-config.js"></script>
+<script>
+const CATS=["Combustível","Pedágio","Manutenção","Impostos","Enlonamento","Balsa","Compra de peças","Outros"];
+const KEY="viagens-caminhao";
+const $=id=>document.getElementById(id);
+const brl=n=>n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const num=v=>parseFloat(v)||0;
+let st,editId=null,seq=0;
+const novo=()=>({rota:"",partida:"",chegada:"",frete:"",diaria:"",dias:"",pct:"",desp:[]});
+const fd=s=>s?s.split("-").reverse().join("/"):"—";
+function autoDias(){
+ if(!st.partida||!st.chegada)return;
+ const n=Math.round((new Date(st.chegada+"T00:00:00Z")-new Date(st.partida+"T00:00:00Z"))/864e5)+1;
+ if(n<1){$("msg").textContent="A data de chegada não pode ser anterior à partida.";return}
+ $("msg").textContent="";st.dias=String(n);$("dias").value=st.dias;
+}
+
+let db=null,col=null,unsub=null,viagens=[];
+const ERROS={"auth/invalid-credential":"E-mail ou senha incorretos.","auth/wrong-password":"E-mail ou senha incorretos.","auth/user-not-found":"E-mail ou senha incorretos.","auth/invalid-email":"E-mail inválido.","auth/too-many-requests":"Muitas tentativas. Aguarde um pouco e tente de novo.","auth/network-request-failed":"Sem conexão com a internet."};
+function mostrar(on){$("app").style.display=on?"":"none";$("login").style.display=on?"none":""}
+function migrar(){
+ let a=[];try{a=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+ if(!a.length||!col||!navigator.onLine)return;
+ const b=db.batch();
+ a.forEach(s=>{const id=String(s.id);b.set(col.doc(id),Object.assign({},s,{id:id,atualizadoEm:Date.now()}))});
+ b.commit().then(()=>{try{localStorage.removeItem(KEY)}catch(e){}$("msg").textContent=a.length+" viagem(ns) antiga(s) deste aparelho foram enviadas ao banco de dados."}).catch(()=>{});
+}
+function iniciarAuth(){
+ const cfg=window.FIREBASE_CONFIG;
+ mostrar(false);
+ if(typeof firebase==="undefined"){$("lmsg").textContent="Não foi possível carregar o Firebase. Abra o app uma vez com internet.";return}
+ if(!cfg||!cfg.apiKey||/^COLE/.test(cfg.apiKey)){$("lmsg").textContent="Falta preencher o arquivo firebase-config.js (veja o LEIAME).";return}
+ firebase.initializeApp(cfg);
+ db=firebase.firestore();
+ db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+ const entrar=()=>{$("lmsg").textContent="";firebase.auth().signInWithEmailAndPassword($("em").value.trim(),$("pw").value).catch(e=>{$("lmsg").textContent=ERROS[e.code]||"Erro ao entrar: "+e.code})};
+ $("entrar").onclick=entrar;
+ $("pw").addEventListener("keydown",e=>{if(e.key==="Enter")entrar()});
+ $("sair").onclick=()=>firebase.auth().signOut();
+ firebase.auth().onAuthStateChanged(u=>{
+  if(unsub){unsub();unsub=null}
+  if(!u){col=null;viagens=[];st=novo();editId=null;fill();drawHist();mostrar(false);return}
+  $("uEmail").textContent=u.email;
+  col=db.collection("usuarios").doc(u.uid).collection("viagens");
+  mostrar(true);
+  unsub=col.onSnapshot(snap=>{
+   viagens=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id})).sort((a,b)=>(b.partida||b.data||"").localeCompare(a.partida||a.data||""));
+   drawHist();
+  },err=>{$("msg").textContent="Erro ao ler o banco de dados: "+err.code});
+  migrar();
+ });
+}
+
+function calc(s){
+ const f=num(s.frete),dia=num(s.diaria)*num(s.dias),pc=f*num(s.pct)/100,mot=dia+pc;
+ const d=s.desp.reduce((a,x)=>a+num(x.val),0),custos=mot+d,lucro=f-custos;
+ return{f,dia,pc,mot,d,custos,lucro,mg:f>0?lucro/f*100:0};
+}
+
+function fill(){
+ if(st.data&&!st.partida)st.partida=st.data;
+ for(const k of["rota","partida","chegada","frete","diaria","dias","pct"])$(k).value=st[k]||"";
+ drawList();update();
+}
+
+function drawList(){
+ const box=$("lista");box.innerHTML="";
+ $("vazio").style.display=st.desp.length?"none":"block";
+ st.desp.forEach(x=>{
+  const r=document.createElement("div");r.className="exp";
+  const sel=document.createElement("select");sel.setAttribute("aria-label","Categoria");
+  CATS.forEach(c=>{const o=document.createElement("option");o.textContent=c;o.selected=c===x.cat;sel.appendChild(o)});
+  sel.onchange=()=>{x.cat=sel.value;update()};
+  const d=document.createElement("input");d.className="d";d.placeholder="Descrição (opcional)";d.value=x.desc;d.setAttribute("aria-label","Descrição");
+  d.oninput=()=>{x.desc=d.value};
+  const v=document.createElement("input");v.type="number";v.min="0";v.step="0.01";v.inputMode="decimal";v.placeholder="R$ 0,00";v.value=x.val;v.setAttribute("aria-label","Valor");
+  v.oninput=()=>{x.val=v.value;update()};
+  const b=document.createElement("button");b.type="button";b.className="x";b.textContent="✕";b.setAttribute("aria-label","Remover despesa");
+  b.onclick=()=>{st.desp=st.desp.filter(y=>y!==x);drawList();update()};
+  r.append(sel,d,v,b);box.appendChild(r);
+ });
+}
+
+function update(){
+ const c=calc(st);
+ $("cDiarias").textContent=brl(c.dia);$("cPct").textContent=brl(c.pc);$("cMot").textContent=brl(c.mot);
+ $("sP").textContent=fd(st.partida);$("sCh").textContent=fd(st.chegada);$("sDi").textContent=num(st.dias);
+ $("sF").textContent=brl(c.f);$("sM").textContent=brl(c.mot);$("sD").textContent=brl(c.d);$("sC").textContent=brl(c.custos);
+ const L=$("sL");L.textContent=brl(c.lucro);L.className="v "+(c.lucro>0?"pos":c.lucro<0?"neg":"");
+ $("sMg").textContent="Margem: "+c.mg.toFixed(1).replace(".",",")+"%";
+ const by={};st.desp.forEach(x=>{if(num(x.val))by[x.cat]=(by[x.cat]||0)+num(x.val)});
+ $("cats").innerHTML=Object.keys(by).length?"Por categoria:<br>"+Object.entries(by).map(([k,v])=>k+": "+brl(v)).join("<br>"):"";
+}
+
+function drawHist(){
+ const a=viagens,h=$("hist");
+ if(!a.length){h.innerHTML='<p class="empty">Nenhuma viagem salva ainda. Preencha os dados e toque em “Salvar viagem”.</p>';return}
+ let tF=0,tC=0,tL=0;
+ const tb=document.createElement("tbody");
+ a.forEach(s=>{
+  const c=calc(s);tF+=c.f;tC+=c.custos;tL+=c.lucro;
+  const tr=document.createElement("tr");
+  const cells=[(s.rota||"Sem descrição")+" ("+fd(s.partida||s.data)+(s.chegada?" a "+fd(s.chegada):"")+")",brl(c.f),brl(c.custos),brl(c.lucro)];
+  cells.forEach((t,i)=>{const td=document.createElement("td");td.textContent=t;if(i===3)td.className=c.lucro<0?"neg":"pos";tr.appendChild(td)});
+  const td=document.createElement("td");
+  const e=document.createElement("button");e.type="button";e.textContent="Abrir";
+  e.onclick=()=>{st=JSON.parse(JSON.stringify(s));editId=s.id;fill();$("msg").textContent="Viagem aberta para edição.";window.scrollTo({top:0,behavior:"smooth"})};
+  const x=document.createElement("button");x.type="button";x.textContent="Excluir";x.style.marginLeft="6px";
+  x.onclick=()=>{if(pedir(x,"Confirmar exclusão")){col.doc(s.id).delete().catch(e=>{$("msg").textContent="Erro ao excluir: "+(e.code||e.message)});if(editId===s.id)editId=null;drawHist()}};
+  td.append(e,x);tr.appendChild(td);tb.appendChild(tr);
+ });
+ h.innerHTML='<div class="tw"><table><thead><tr><th>Viagem</th><th>Frete</th><th>Custos</th><th>Lucro</th><th></th></tr></thead></table></div>';
+ const t=h.querySelector("table");t.appendChild(tb);
+ const tf=document.createElement("tfoot");
+ tf.innerHTML="<tr><td>Total ("+a.length+")</td><td>"+brl(tF)+"</td><td>"+brl(tC)+"</td><td>"+brl(tL)+"</td><td></td></tr>";
+ t.appendChild(tf);
+}
+
+for(const k of["rota","partida","chegada","frete","diaria","dias","pct"])$(k).addEventListener("input",()=>{st[k]=$(k).value;if(k==="partida"||k==="chegada")autoDias();update()});
+$("add").onclick=()=>{st.desp.push({cat:CATS[0],desc:"",val:""});drawList();update();const i=document.querySelectorAll("#lista .exp");i[i.length-1].querySelector("input.d").focus()};
+function pedir(b,txt){if(b.dataset.armed){clearTimeout(b._t);b.textContent=b.dataset.orig;delete b.dataset.armed;return true}b.dataset.orig=b.textContent;b.dataset.armed="1";b.textContent=txt;b._t=setTimeout(()=>{b.textContent=b.dataset.orig;delete b.dataset.armed},4000);return false}
+$("limpar").onclick=()=>{if(!pedir($("limpar"),"Toque de novo para limpar tudo"))return;st=novo();fill();$("msg").textContent="Dados limpos. Preencha novamente."};
+$("nova").onclick=()=>{st=novo();editId=null;fill();$("msg").textContent=""};
+$("salvar").onclick=()=>{
+ if(!col){$("msg").textContent="Entre na sua conta para salvar.";return}
+ const rec=JSON.parse(JSON.stringify(st));
+ const id=editId||col.doc().id;
+ rec.id=id;rec.atualizadoEm=Date.now();editId=id;
+ col.doc(id).set(rec).then(()=>{$("msg").textContent="Viagem salva no banco de dados."}).catch(e=>{$("msg").textContent="Erro ao salvar: "+(e.code||e.message)});
+ $("msg").textContent=navigator.onLine?"Salvando…":"Sem internet: a viagem foi guardada no aparelho e será enviada quando a conexão voltar.";
+};
+st=novo();fill();drawHist();iniciarAuth();
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})})}
+</script>
+</body>
+</html>

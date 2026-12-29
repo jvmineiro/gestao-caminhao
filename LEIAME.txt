@@ -1,0 +1,41 @@
+GESTÃO DE VIAGENS DO CAMINHÃO - VERSÃO COM BANCO DE DADOS (FIREBASE)
+
+As viagens passam a ficar salvas na nuvem (Firestore), protegidas por login com e-mail e senha.
+Você acessa as mesmas viagens de qualquer celular ou computador. Sem internet, o app abre e
+guarda as alterações no aparelho; quando a conexão volta, elas são enviadas sozinhas.
+
+PASSO A PASSO (Firebase, plano gratuito)
+
+1) Acesse console.firebase.google.com, clique em "Criar um projeto" e siga os passos.
+
+2) No menu "Build" > "Authentication" > "Vamos começar" > ative "E-mail/senha".
+   Depois, na aba "Usuários", clique em "Adicionar usuário" e cadastre o SEU e-mail e uma senha.
+   (É com esse login que você entra no app.)
+
+3) No menu "Build" > "Firestore Database" > "Criar banco de dados".
+   Escolha o modo de produção e a região southamerica-east1 (São Paulo).
+   Depois vá na aba "Regras", apague tudo, cole o texto abaixo e clique em "Publicar":
+
+   rules_version = '2';
+   service cloud.firestore {
+     match /databases/{database}/documents {
+       match /usuarios/{uid}/{document=**} {
+         allow read, write: if request.auth != null && request.auth.uid == uid;
+       }
+     }
+   }
+
+   Essas regras fazem cada pessoa logada enxergar somente as próprias viagens.
+
+4) Na engrenagem ao lado de "Visão geral do projeto" > "Configurações do projeto" > "Seus apps",
+   clique no ícone </> (Web), dê um nome e registre o app.
+   Copie os valores de "firebaseConfig" e cole no arquivo firebase-config.js, no lugar dos textos de exemplo.
+
+5) No Netlify, abra o site > aba "Deploys" e arraste a pasta inteira de novo para atualizar.
+
+6) Abra o site, entre com o e-mail e a senha do passo 2. As viagens que estavam salvas neste
+   aparelho (versão antiga) são enviadas para o banco automaticamente no primeiro acesso, com internet.
+
+OBSERVAÇÕES
+- O app instalado no celular recebe a versão nova depois de ser aberto com internet (às vezes é preciso fechar e abrir duas vezes).
+- Para mudar o app no futuro, troque "caminhao-v2" em sw.js por "caminhao-v3" e assim por diante.
