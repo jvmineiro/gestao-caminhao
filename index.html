@@ -52,6 +52,7 @@ th:first-child,td:first-child{text-align:left}
 th{color:var(--muted);font-weight:500}
 td button{padding:4px 10px;min-height:34px}
 tfoot td{font-weight:600}
+.m td:nth-child(2),.m td:nth-child(3),.m th:nth-child(2),.m th:nth-child(3){text-align:left}
 </style>
 </head>
 <body>
@@ -64,6 +65,8 @@ tfoot td{font-weight:600}
 <h1>Gestão de Viagens do Caminhão</h1>
 <p class="sub">Preencha os dados da viagem e veja o lucro na hora, sem fazer conta na mão.</p>
 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-8px 0 16px;font-size:14px;color:var(--muted)"><span id="uEmail"></span><button id="sair" type="button" style="min-height:34px;padding:4px 12px">Sair</button></div>
+<div id="tabs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px"><button id="tabV" class="pri" type="button">Viagens</button><button id="tabM" type="button">Manutenção do Caminhão</button></div>
+<div id="pgV">
 <div class="grid">
 <div>
 <section class="card">
@@ -122,6 +125,20 @@ tfoot td{font-weight:600}
 </aside>
 </div>
 </div>
+<div id="pgM" style="display:none">
+<section class="card"><h2>Nova manutenção</h2>
+<div class="row">
+<div><label for="mData">Data da manutenção</label><input id="mData" type="date"></div>
+<div><label for="mValor">Valor (R$)</label><input id="mValor" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00"></div>
+<div><label for="mTipo">Tipo</label><select id="mTipo"><option>Preventiva</option><option>Corretiva</option></select></div>
+<div><label for="mDesc">Descrição (opcional)</label><input id="mDesc" placeholder="Ex.: troca de óleo"></div>
+</div>
+<div class="btns" style="margin-top:12px;max-width:380px"><button class="pri" id="mSalvar" type="button">Salvar manutenção</button><button id="mLimpar" type="button">Limpar campos</button></div>
+<p id="mMsg" style="font-size:14px;color:var(--muted);margin:10px 0 0" role="status"></p>
+</section>
+<section class="card"><h2>Manutenções salvas</h2><div id="mHist"></div></section>
+</div>
+</div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" crossorigin="anonymous"></script>
@@ -143,6 +160,42 @@ function autoDias(){
 }
 
 let db=null,col=null,unsub=null,viagens=[];
+let colM=null,unsubM=null,manuts=[],mEditId=null;
+const mNovo=()=>{mEditId=null;$("mData").value=new Date().toISOString().slice(0,10);$("mValor").value="";$("mTipo").value="Preventiva";$("mDesc").value=""};
+function aba(m){$("pgV").style.display=m?"none":"";$("pgM").style.display=m?"":"none";$("tabV").className=m?"":"pri";$("tabM").className=m?"pri":""}
+function drawM(){
+ const h=$("mHist");
+ if(!manuts.length){h.innerHTML='<p class="empty">Nenhuma manutenção salva ainda.</p>';return}
+ let tP=0,tC=0;
+ const t=document.createElement("table"),tb=document.createElement("tbody");
+ t.className="m";
+ t.innerHTML="<thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Valor</th><th></th></tr></thead>";
+ manuts.forEach(m=>{
+  if(m.tipo==="Corretiva")tC+=num(m.valor);else tP+=num(m.valor);
+  const tr=document.createElement("tr");
+  [fd(m.data),m.tipo,m.desc||"—",brl(num(m.valor))].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});
+  const td=document.createElement("td"),e=document.createElement("button"),x=document.createElement("button");
+  e.type="button";x.type="button";e.textContent="Editar";x.textContent="Excluir";x.style.marginLeft="6px";
+  e.onclick=()=>{mEditId=m.id;$("mData").value=m.data||"";$("mValor").value=m.valor;$("mTipo").value=m.tipo;$("mDesc").value=m.desc||"";$("mMsg").textContent="Manutenção aberta para edição.";window.scrollTo({top:0,behavior:"smooth"})};
+  x.onclick=()=>{if(pedir(x,"Confirmar exclusão")){colM.doc(m.id).delete().catch(er=>{$("mMsg").textContent="Erro ao excluir: "+(er.code||er.message)});if(mEditId===m.id)mNovo()}};
+  td.append(e,x);tr.appendChild(td);tb.appendChild(tr);
+ });
+ t.appendChild(tb);
+ const tf=document.createElement("tfoot");
+ tf.innerHTML="<tr><td colspan=3>Preventivas</td><td>"+brl(tP)+"</td><td></td></tr><tr><td colspan=3>Corretivas</td><td>"+brl(tC)+"</td><td></td></tr><tr><td colspan=3>Total ("+manuts.length+")</td><td>"+brl(tP+tC)+"</td><td></td></tr>";
+ t.appendChild(tf);
+ h.innerHTML='<div class="tw"></div>';h.firstChild.appendChild(t);
+}
+function salvarM(){
+ if(!colM){$("mMsg").textContent="Entre na sua conta para salvar.";return}
+ const valor=num($("mValor").value);
+ if(!$("mData").value||!valor){$("mMsg").textContent="Informe a data e o valor da manutenção.";return}
+ const id=mEditId||colM.doc().id;
+ const rec={id:id,data:$("mData").value,valor:valor,tipo:$("mTipo").value,desc:$("mDesc").value.trim(),atualizadoEm:Date.now()};
+ colM.doc(id).set(rec).then(()=>{$("mMsg").textContent="Manutenção salva no banco de dados."}).catch(e=>{$("mMsg").textContent="Erro ao salvar: "+(e.code||e.message)});
+ $("mMsg").textContent=navigator.onLine?"Salvando…":"Sem internet: a manutenção foi guardada no aparelho e será enviada quando a conexão voltar.";
+ mNovo();
+}
 const ERROS={"auth/invalid-credential":"E-mail ou senha incorretos.","auth/wrong-password":"E-mail ou senha incorretos.","auth/user-not-found":"E-mail ou senha incorretos.","auth/invalid-email":"E-mail inválido.","auth/too-many-requests":"Muitas tentativas. Aguarde um pouco e tente de novo.","auth/network-request-failed":"Sem conexão com a internet."};
 function mostrar(on){$("app").style.display=on?"":"none";$("login").style.display=on?"none":""}
 function migrar(){
@@ -152,11 +205,21 @@ function migrar(){
  a.forEach(s=>{const id=String(s.id);b.set(col.doc(id),Object.assign({},s,{id:id,atualizadoEm:Date.now()}))});
  b.commit().then(()=>{try{localStorage.removeItem(KEY)}catch(e){}$("msg").textContent=a.length+" viagem(ns) antiga(s) deste aparelho foram enviadas ao banco de dados."}).catch(()=>{});
 }
+function diagnostico(){
+ const L=$("lmsg");L.textContent="Falta preencher o arquivo firebase-config.js. Verificando…";
+ fetch("firebase-config.js",{cache:"no-store"}).then(r=>r.text().then(t=>{
+  const p=["Arquivo firebase-config.js no site: resposta "+r.status+", "+t.length+" caracteres.",
+   /window\.FIREBASE_CONFIG\s*=/.test(t)?"Tem a linha window.FIREBASE_CONFIG: sim.":"Tem a linha window.FIREBASE_CONFIG: NÃO (formato errado ou arquivo errado).",
+   /COLE_AQUI/.test(t)?"Ainda contém o texto de exemplo COLE_AQUI: SIM (não foi substituído).":"Texto de exemplo COLE_AQUI: não.",
+   window.FIREBASE_CONFIG?"O navegador leu a configuração.":"O navegador NÃO conseguiu ler a configuração (erro de sintaxe no arquivo?)."];
+  L.innerHTML="";p.forEach(x=>{const d=document.createElement("div");d.textContent=x;L.appendChild(d)});
+ })).catch(()=>{L.textContent="Não foi possível abrir o firebase-config.js (arquivo ausente ou sem conexão)."});
+}
 function iniciarAuth(){
  const cfg=window.FIREBASE_CONFIG;
  mostrar(false);
  if(typeof firebase==="undefined"){$("lmsg").textContent="Não foi possível carregar o Firebase. Abra o app uma vez com internet.";return}
- if(!cfg||!cfg.apiKey||/^COLE/.test(cfg.apiKey)){$("lmsg").textContent="Falta preencher o arquivo firebase-config.js (veja o LEIAME).";return}
+ if(!cfg||!cfg.apiKey||/^COLE/.test(cfg.apiKey)){diagnostico();return}
  firebase.initializeApp(cfg);
  db=firebase.firestore();
  db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
@@ -165,8 +228,8 @@ function iniciarAuth(){
  $("pw").addEventListener("keydown",e=>{if(e.key==="Enter")entrar()});
  $("sair").onclick=()=>firebase.auth().signOut();
  firebase.auth().onAuthStateChanged(u=>{
-  if(unsub){unsub();unsub=null}
-  if(!u){col=null;viagens=[];st=novo();editId=null;fill();drawHist();mostrar(false);return}
+  if(unsub){unsub();unsub=null}if(unsubM){unsubM();unsubM=null}
+  if(!u){col=null;colM=null;manuts=[];mNovo();drawM();viagens=[];st=novo();editId=null;fill();drawHist();mostrar(false);return}
   $("uEmail").textContent=u.email;
   col=db.collection("usuarios").doc(u.uid).collection("viagens");
   mostrar(true);
@@ -174,6 +237,8 @@ function iniciarAuth(){
    viagens=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id})).sort((a,b)=>(b.partida||b.data||"").localeCompare(a.partida||a.data||""));
    drawHist();
   },err=>{$("msg").textContent="Erro ao ler o banco de dados: "+err.code});
+  colM=db.collection("usuarios").doc(u.uid).collection("manutencoes");
+  unsubM=colM.onSnapshot(snap=>{manuts=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id})).sort((a,b)=>(b.data||"").localeCompare(a.data||""));drawM();drawHist()},err=>{$("mMsg").textContent="Erro ao ler as manutenções: "+err.code});
   migrar();
  });
 }
@@ -239,7 +304,10 @@ function drawHist(){
  h.innerHTML='<div class="tw"><table><thead><tr><th>Viagem</th><th>Frete</th><th>Custos</th><th>Lucro</th><th></th></tr></thead></table></div>';
  const t=h.querySelector("table");t.appendChild(tb);
  const tf=document.createElement("tfoot");
- tf.innerHTML="<tr><td>Total ("+a.length+")</td><td>"+brl(tF)+"</td><td>"+brl(tC)+"</td><td>"+brl(tL)+"</td><td></td></tr>";
+ const tM=manuts.reduce((x,y)=>x+num(y.valor),0);
+ tf.innerHTML="<tr><td>Total das viagens ("+a.length+")</td><td>"+brl(tF)+"</td><td>"+brl(tC)+"</td><td>"+brl(tL)+"</td><td></td></tr>"
+ +"<tr><td>Manutenção do caminhão ("+manuts.length+")</td><td></td><td>"+brl(tM)+"</td><td>"+brl(-tM)+"</td><td></td></tr>"
+ +"<tr><td>Resultado geral</td><td>"+brl(tF)+"</td><td>"+brl(tC+tM)+"</td><td>"+brl(tL-tM)+"</td><td></td></tr>";
  t.appendChild(tf);
 }
 
@@ -256,7 +324,7 @@ $("salvar").onclick=()=>{
  col.doc(id).set(rec).then(()=>{$("msg").textContent="Viagem salva no banco de dados."}).catch(e=>{$("msg").textContent="Erro ao salvar: "+(e.code||e.message)});
  $("msg").textContent=navigator.onLine?"Salvando…":"Sem internet: a viagem foi guardada no aparelho e será enviada quando a conexão voltar.";
 };
-st=novo();fill();drawHist();iniciarAuth();
+st=novo();fill();drawHist();mNovo();drawM();aba(0);$("tabV").onclick=()=>aba(0);$("tabM").onclick=()=>aba(1);$("mSalvar").onclick=salvarM;$("mLimpar").onclick=mNovo;iniciarAuth();
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})})}
 </script>
 </body>
