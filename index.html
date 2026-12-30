@@ -64,8 +64,8 @@ tfoot td{font-weight:600}
 <div class="wrap" id="app" style="display:none">
 <h1>Gestão de Viagens do Caminhão</h1>
 <p class="sub">Preencha os dados da viagem e veja o lucro na hora, sem fazer conta na mão.</p>
-<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-8px 0 16px;font-size:14px;color:var(--muted)"><span id="uEmail"></span><button id="sair" type="button" style="min-height:34px;padding:4px 12px">Sair</button></div>
-<div id="tabs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px"><button id="tabV" class="pri" type="button">Viagens</button><button id="tabM" type="button">Manutenção do Caminhão</button></div>
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-8px 0 16px;font-size:14px;color:var(--muted)"><span id="uEmail"></span><span id="uCam" style="color:var(--text);font-weight:600"></span><button id="sair" type="button" style="min-height:34px;padding:4px 12px">Sair</button></div>
+<div id="tabs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px"><button id="tabV" class="pri" type="button">Viagens</button><button id="tabM" type="button">Manutenção do Caminhão</button><button id="tabC" type="button">Meu Caminhão</button></div>
 <div id="pgV">
 <div class="grid">
 <div>
@@ -138,6 +138,26 @@ tfoot td{font-weight:600}
 </section>
 <section class="card"><h2>Manutenções salvas</h2><div id="mHist"></div></section>
 </div>
+<div id="pgC" style="display:none">
+<section class="card"><h2>Caminhão em uso</h2><p id="cAtivo" style="margin:0;font-size:18px;font-weight:600"></p>
+<p id="cAviso" class="sub" style="margin:8px 0 0">Você ainda não cadastrou um caminhão. As viagens e manutenções que já estão salvas serão vinculadas ao primeiro caminhão que você cadastrar, sem perder nada.</p></section>
+<section class="card"><h2>Cadastrar caminhão</h2>
+<div id="cApi" class="row">
+<div><label for="cMarca">Marca</label><select id="cMarca"><option value="">Abra esta aba com internet</option></select></div>
+<div><label for="cModelo">Modelo</label><select id="cModelo" disabled></select></div>
+<div><label for="cAno">Ano</label><select id="cAno" disabled></select></div>
+</div>
+<div id="cManual" class="row" style="display:none">
+<div><label for="cMarcaT">Marca</label><input id="cMarcaT"></div>
+<div><label for="cModeloT">Modelo</label><input id="cModeloT"></div>
+<div><label for="cAnoT">Ano</label><input id="cAnoT"></div>
+</div>
+<div style="margin-top:12px;max-width:320px"><label for="cApelido">Placa ou apelido (opcional)</label><input id="cApelido"></div>
+<div class="btns" style="margin-top:12px;max-width:380px"><button class="pri" id="cSalvar" type="button">Salvar e usar este caminhão</button></div>
+<p id="cMsg" style="font-size:14px;color:var(--muted);margin:10px 0 0" role="status"></p>
+<p style="font-size:14px;color:var(--muted);margin:10px 0 0">Ao trocar de caminhão, as abas Viagens e Manutenção passam a mostrar uma lista nova, só dele. As listas dos outros caminhões continuam guardadas e voltam quando você selecionar aquele caminhão de novo.</p></section>
+<section class="card"><h2>Meus caminhões</h2><div id="cLista"></div></section>
+</div>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" crossorigin="anonymous"></script>
@@ -161,8 +181,9 @@ function autoDias(){
 
 let db=null,col=null,unsub=null,viagens=[];
 let colM=null,unsubM=null,manuts=[],mEditId=null;
+let trucks=[],conf={},colC=null,confRef=null,unsubC=null,unsubK=null,viagensAll=[],manutsAll=[],ultimo;
 const mNovo=()=>{mEditId=null;$("mData").value=new Date().toISOString().slice(0,10);$("mValor").value="";$("mTipo").value="Preventiva";$("mDesc").value=""};
-function aba(m){$("pgV").style.display=m?"none":"";$("pgM").style.display=m?"":"none";$("tabV").className=m?"":"pri";$("tabM").className=m?"pri":""}
+function aba(n){["pgV","pgM","pgC"].forEach((id,i)=>{$(id).style.display=i===n?"":"none"});["tabV","tabM","tabC"].forEach((id,i)=>{$(id).className=i===n?"pri":""})}
 function drawM(){
  const h=$("mHist");
  if(!manuts.length){h.innerHTML='<p class="empty">Nenhuma manutenção salva ainda.</p>';return}
@@ -186,12 +207,66 @@ function drawM(){
  t.appendChild(tf);
  h.innerHTML='<div class="tw"></div>';h.firstChild.appendChild(t);
 }
+function ativoId(){const ids=trucks.map(t=>t.id);return conf.ativo&&ids.includes(conf.ativo)?conf.ativo:(ids[0]||null)}
+function pert(r){return (r.caminhaoId||(trucks[0]?trucks[0].id:null))===ativoId()}
+function nomeC(t){return t.marca+" "+t.modelo+(t.ano?" "+t.ano:"")+(t.apelido?" ("+t.apelido+")":"")}
+function refiltrar(){
+ const a=ativoId();
+ if(ultimo!==undefined&&ultimo!==a){st=novo();editId=null;fill();mNovo()}
+ ultimo=a;
+ viagens=viagensAll.filter(pert);manuts=manutsAll.filter(pert);
+ drawHist();drawM();drawCam();
+}
+function drawCam(){
+ const a=ativoId(),at=trucks.find(x=>x.id===a);
+ $("cAtivo").textContent=at?nomeC(at):"Nenhum caminhão cadastrado ainda.";
+ $("uCam").textContent=at?" · "+nomeC(at):"";
+ $("cAviso").style.display=trucks.length?"none":"";
+ const h=$("cLista");h.innerHTML="";
+ if(!trucks.length)return;
+ const dono=trucks[0].id;
+ trucks.forEach(t=>{
+  const n1=viagensAll.filter(r=>(r.caminhaoId||dono)===t.id).length,n2=manutsAll.filter(r=>(r.caminhaoId||dono)===t.id).length;
+  const row=document.createElement("div");row.className="line";row.style.alignItems="center";row.style.flexWrap="wrap";row.style.gap="8px";
+  const sp=document.createElement("span");sp.textContent=nomeC(t)+": "+n1+" viagem(ns), "+n2+" manutenção(ões)";
+  const bt=document.createElement("span"),u=document.createElement("button"),x=document.createElement("button");
+  u.type="button";x.type="button";
+  u.textContent=t.id===a?"Em uso":"Usar este";u.disabled=t.id===a;
+  u.onclick=()=>confRef.set({ativo:t.id},{merge:true}).catch(e=>{$("cMsg").textContent="Erro: "+(e.code||e.message)});
+  x.textContent="Excluir";x.style.marginLeft="6px";
+  x.onclick=()=>{if(n1+n2>0){$("cMsg").textContent="Este caminhão tem viagens ou manutenções salvas e não pode ser excluído.";return}if(pedir(x,"Confirmar exclusão"))colC.doc(t.id).delete().catch(e=>{$("cMsg").textContent="Erro ao excluir: "+(e.code||e.message)})};
+  bt.append(u,x);row.append(sp,bt);h.appendChild(row);
+ });
+}
+const FIPE="https://fipe.api.br/api/v2/trucks";
+let marcasOk=false,manual=false;
+const cod=x=>String(x.code!==undefined?x.code:x.Value),nom=x=>x.name||x.Label||"";
+async function fipe(p){const r=await fetch(FIPE+p);if(!r.ok)throw new Error(r.status);const d=await r.json();return Array.isArray(d)?d:(d.modelos||d.models||d.Modelos||[])}
+function opts(sel,list,ph){sel.innerHTML="";const o=document.createElement("option");o.value="";o.textContent=ph;sel.appendChild(o);list.forEach(x=>{const e=document.createElement("option");e.value=cod(x);e.textContent=nom(x);sel.appendChild(e)});sel.disabled=!list.length}
+function modoManual(){manual=true;$("cApi").style.display="none";$("cManual").style.display="";$("cMsg").textContent="Não foi possível carregar a lista da FIPE (internet ou limite diário). Digite os dados do caminhão."}
+async function carregarMarcas(){if(marcasOk||manual)return;try{opts($("cMarca"),await fipe("/brands"),"Escolha a marca");marcasOk=true}catch(e){modoManual()}}
+function initCam(){
+ $("cMarca").onchange=async()=>{opts($("cModelo"),[],"Carregando…");opts($("cAno"),[],"");const m=$("cMarca").value;if(!m){opts($("cModelo"),[],"");return}try{opts($("cModelo"),await fipe("/brands/"+m+"/models"),"Escolha o modelo")}catch(e){modoManual()}};
+ $("cModelo").onchange=async()=>{opts($("cAno"),[],"Carregando…");const m=$("cMarca").value,d=$("cModelo").value;if(!d){opts($("cAno"),[],"");return}try{opts($("cAno"),await fipe("/brands/"+m+"/models/"+d+"/years"),"Escolha o ano")}catch(e){modoManual()}};
+}
+const tx=e=>e.value?e.options[e.selectedIndex].text:"";
+function salvarC(){
+ if(!colC){$("cMsg").textContent="Entre na sua conta para salvar.";return}
+ const marca=manual?$("cMarcaT").value.trim():tx($("cMarca")),modelo=manual?$("cModeloT").value.trim():tx($("cModelo")),ano=manual?$("cAnoT").value.trim():tx($("cAno"));
+ if(!marca||!modelo){$("cMsg").textContent="Escolha (ou digite) a marca e o modelo.";return}
+ const id=colC.doc().id;
+ colC.doc(id).set({id:id,marca:marca,modelo:modelo,ano:ano,apelido:$("cApelido").value.trim(),criadoEm:Date.now()}).catch(e=>{$("cMsg").textContent="Erro ao salvar: "+(e.code||e.message)});
+ confRef.set({ativo:id},{merge:true}).catch(()=>{});
+ $("cMsg").textContent="Caminhão salvo e selecionado.";
+ $("cApelido").value="";["cMarcaT","cModeloT","cAnoT"].forEach(i=>{$(i).value=""});
+ $("cMarca").value="";opts($("cModelo"),[],"");opts($("cAno"),[],"");
+}
 function salvarM(){
  if(!colM){$("mMsg").textContent="Entre na sua conta para salvar.";return}
  const valor=num($("mValor").value);
  if(!$("mData").value||!valor){$("mMsg").textContent="Informe a data e o valor da manutenção.";return}
  const id=mEditId||colM.doc().id;
- const rec={id:id,data:$("mData").value,valor:valor,tipo:$("mTipo").value,desc:$("mDesc").value.trim(),atualizadoEm:Date.now()};
+ const rec={id:id,data:$("mData").value,valor:valor,tipo:$("mTipo").value,desc:$("mDesc").value.trim(),caminhaoId:ativoId(),atualizadoEm:Date.now()};
  colM.doc(id).set(rec).then(()=>{$("mMsg").textContent="Manutenção salva no banco de dados."}).catch(e=>{$("mMsg").textContent="Erro ao salvar: "+(e.code||e.message)});
  $("mMsg").textContent=navigator.onLine?"Salvando…":"Sem internet: a manutenção foi guardada no aparelho e será enviada quando a conexão voltar.";
  mNovo();
@@ -228,17 +303,21 @@ function iniciarAuth(){
  $("pw").addEventListener("keydown",e=>{if(e.key==="Enter")entrar()});
  $("sair").onclick=()=>firebase.auth().signOut();
  firebase.auth().onAuthStateChanged(u=>{
-  if(unsub){unsub();unsub=null}if(unsubM){unsubM();unsubM=null}
-  if(!u){col=null;colM=null;manuts=[];mNovo();drawM();viagens=[];st=novo();editId=null;fill();drawHist();mostrar(false);return}
+  if(unsub){unsub();unsub=null}if(unsubM){unsubM();unsubM=null}if(unsubC){unsubC();unsubC=null}if(unsubK){unsubK();unsubK=null}
+  if(!u){col=null;colM=null;colC=null;confRef=null;manuts=[];manutsAll=[];viagensAll=[];trucks=[];conf={};ultimo=undefined;drawCam();mNovo();drawM();viagens=[];st=novo();editId=null;fill();drawHist();mostrar(false);return}
   $("uEmail").textContent=u.email;
   col=db.collection("usuarios").doc(u.uid).collection("viagens");
   mostrar(true);
   unsub=col.onSnapshot(snap=>{
-   viagens=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id})).sort((a,b)=>(b.partida||b.data||"").localeCompare(a.partida||a.data||""));
-   drawHist();
+   viagensAll=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id})).sort((a,b)=>(b.partida||b.data||"").localeCompare(a.partida||a.data||""));
+   refiltrar();
   },err=>{$("msg").textContent="Erro ao ler o banco de dados: "+err.code});
   colM=db.collection("usuarios").doc(u.uid).collection("manutencoes");
-  unsubM=colM.onSnapshot(snap=>{manuts=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id})).sort((a,b)=>(b.data||"").localeCompare(a.data||""));drawM();drawHist()},err=>{$("mMsg").textContent="Erro ao ler as manutenções: "+err.code});
+  unsubM=colM.onSnapshot(snap=>{manutsAll=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id})).sort((a,b)=>(b.data||"").localeCompare(a.data||""));refiltrar()},err=>{$("mMsg").textContent="Erro ao ler as manutenções: "+err.code});
+  colC=db.collection("usuarios").doc(u.uid).collection("caminhoes");
+  unsubC=colC.onSnapshot(snap=>{trucks=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id})).sort((a,b)=>(a.criadoEm||0)-(b.criadoEm||0));refiltrar()},err=>{$("cMsg").textContent="Erro ao ler os caminhões: "+err.code});
+  confRef=db.collection("usuarios").doc(u.uid).collection("config").doc("geral");
+  unsubK=confRef.onSnapshot(d=>{conf=d.exists?d.data():{};refiltrar()},()=>{});
   migrar();
  });
 }
@@ -320,11 +399,11 @@ $("salvar").onclick=()=>{
  if(!col){$("msg").textContent="Entre na sua conta para salvar.";return}
  const rec=JSON.parse(JSON.stringify(st));
  const id=editId||col.doc().id;
- rec.id=id;rec.atualizadoEm=Date.now();editId=id;
+ rec.id=id;rec.atualizadoEm=Date.now();rec.caminhaoId=ativoId();editId=id;
  col.doc(id).set(rec).then(()=>{$("msg").textContent="Viagem salva no banco de dados."}).catch(e=>{$("msg").textContent="Erro ao salvar: "+(e.code||e.message)});
  $("msg").textContent=navigator.onLine?"Salvando…":"Sem internet: a viagem foi guardada no aparelho e será enviada quando a conexão voltar.";
 };
-st=novo();fill();drawHist();mNovo();drawM();aba(0);$("tabV").onclick=()=>aba(0);$("tabM").onclick=()=>aba(1);$("mSalvar").onclick=salvarM;$("mLimpar").onclick=mNovo;iniciarAuth();
+st=novo();fill();drawHist();mNovo();drawM();aba(0);$("tabV").onclick=()=>aba(0);$("tabM").onclick=()=>aba(1);$("tabC").onclick=()=>{aba(2);carregarMarcas()};$("cSalvar").onclick=salvarC;initCam();$("mSalvar").onclick=salvarM;$("mLimpar").onclick=mNovo;iniciarAuth();
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})})}
 </script>
 </body>
