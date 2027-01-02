@@ -65,7 +65,7 @@ tfoot td{font-weight:600}
 <h1>Gestão de Viagens do Caminhão</h1>
 <p class="sub">Preencha os dados da viagem e veja o lucro na hora, sem fazer conta na mão.</p>
 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-8px 0 16px;font-size:14px;color:var(--muted)"><span id="uEmail"></span><span id="uCam" style="color:var(--text);font-weight:600"></span><button id="sair" type="button" style="min-height:34px;padding:4px 12px">Sair</button></div>
-<div id="tabs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px"><button id="tabV" class="pri" type="button">Viagens</button><button id="tabM" type="button">Manutenção do Caminhão</button><button id="tabC" type="button">Meu Caminhão</button></div>
+<div id="tabs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px"><button id="tabV" class="pri" type="button">Viagens</button><button id="tabM" type="button">Manutenção/Despesas</button><button id="tabC" type="button">Meu Caminhão</button></div>
 <div id="pgV">
 <div class="grid">
 <div>
@@ -126,7 +126,7 @@ tfoot td{font-weight:600}
 </div>
 </div>
 <div id="pgM" style="display:none">
-<section class="card"><h2>Nova manutenção</h2>
+<section class="card"><h2>Nova manutenção/despesa</h2>
 <div class="row">
 <div><label for="mData">Data da manutenção</label><input id="mData" type="date"></div>
 <div><label for="mValor">Valor (R$)</label><input id="mValor" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00"></div>
@@ -136,7 +136,7 @@ tfoot td{font-weight:600}
 <div class="btns" style="margin-top:12px;max-width:380px"><button class="pri" id="mSalvar" type="button">Salvar manutenção</button><button id="mLimpar" type="button">Limpar campos</button></div>
 <p id="mMsg" style="font-size:14px;color:var(--muted);margin:10px 0 0" role="status"></p>
 </section>
-<section class="card"><h2>Manutenções salvas</h2><div id="mHist"></div></section>
+<section class="card"><h2>Manutenção/Despesas salvas</h2><div id="mHist"></div></section>
 </div>
 <div id="pgC" style="display:none">
 <section class="card"><h2>Caminhão em uso</h2><p id="cAtivo" style="margin:0;font-size:18px;font-weight:600"></p>
@@ -155,7 +155,7 @@ tfoot td{font-weight:600}
 <div style="margin-top:12px;max-width:320px"><label for="cApelido">Placa ou apelido (opcional)</label><input id="cApelido"></div>
 <div class="btns" style="margin-top:12px;max-width:380px"><button class="pri" id="cSalvar" type="button">Salvar e usar este caminhão</button></div>
 <p id="cMsg" style="font-size:14px;color:var(--muted);margin:10px 0 0" role="status"></p>
-<p style="font-size:14px;color:var(--muted);margin:10px 0 0">Ao trocar de caminhão, as abas Viagens e Manutenção passam a mostrar uma lista nova, só dele. As listas dos outros caminhões continuam guardadas e voltam quando você selecionar aquele caminhão de novo.</p></section>
+<p style="font-size:14px;color:var(--muted);margin:10px 0 0">Ao trocar de caminhão, as abas Viagens e Manutenção/Despesas passam a mostrar uma lista nova, só dele. As listas dos outros caminhões continuam guardadas e voltam quando você selecionar aquele caminhão de novo.</p></section>
 <section class="card"><h2>Meus caminhões</h2><div id="cLista"></div></section>
 </div>
 </div>
@@ -385,7 +385,7 @@ function drawHist(){
  const tf=document.createElement("tfoot");
  const tM=manuts.reduce((x,y)=>x+num(y.valor),0);
  tf.innerHTML="<tr><td>Total das viagens ("+a.length+")</td><td>"+brl(tF)+"</td><td>"+brl(tC)+"</td><td>"+brl(tL)+"</td><td></td></tr>"
- +"<tr><td>Manutenção do caminhão ("+manuts.length+")</td><td></td><td>"+brl(tM)+"</td><td>"+brl(-tM)+"</td><td></td></tr>"
+ +"<tr><td>Manutenção/Despesas ("+manuts.length+")</td><td></td><td>"+brl(tM)+"</td><td>"+brl(-tM)+"</td><td></td></tr>"
  +"<tr><td>Resultado geral</td><td>"+brl(tF)+"</td><td>"+brl(tC+tM)+"</td><td>"+brl(tL-tM)+"</td><td></td></tr>";
  t.appendChild(tf);
 }
